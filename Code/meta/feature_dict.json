@@ -1,0 +1,92 @@
+{
+  "raw_battery.csv": {
+    "vehicle_id": "车辆唯一标识",
+    "timestamp": "时间戳 (ISO8601)",
+    "soc_pct": "电池荷电状态SOC%，含缺失/异常过高",
+    "voltage": "电池电压，含单位异常(可能×10)与尖峰"
+  },
+  "raw_gps.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "时间戳",
+    "lat": "纬度，含缺失、漂移、重复、乱序",
+    "lon": "经度，含缺失、漂移、重复、乱序"
+  },
+  "raw_unlock_logs.csv": {
+    "vehicle_id": "车辆ID（偶有跨车混入）",
+    "timestamp": "时间戳",
+    "action": "unlock/lock，含乱序、重复",
+    "success": "是否成功",
+    "failure_reason": "battery_low/comm_timeout/hardware_fault/unknown"
+  },
+  "raw_imu.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "高频采样时间戳 (20-50Hz bursts)",
+    "ax, ay, az": "加速度，含缺失/漂移/饱和/尖峰",
+    "gx, gy, gz": "角速度，含噪声"
+  },
+  "raw_user_reports.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "时间戳",
+    "fault_label": "用户上报的故障类型",
+    "note": "备注，可能有重复"
+  },
+  "raw_fault_history.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "故障发生时间",
+    "fault_type": "故障类型",
+    "severity": "low/medium/high"
+  },
+  "raw_maintenance_records.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "维修记录时间",
+    "action": "repair",
+    "fault_type": "关联故障类型",
+    "status": "open/in_progress/done",
+    "note": "备注"
+  },
+  "clean/battery.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "时间戳",
+    "soc_pct": "清洗后的SOC%",
+    "voltage": "清洗后的电压"
+  },
+  "clean/gps_traces.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "时间戳",
+    "lat": "清洗/去重/排序后的纬度",
+    "lon": "清洗/去重/排序后的经度"
+  },
+  "clean/unlock_logs.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "时间戳",
+    "action": "unlock/lock",
+    "success": "是否成功",
+    "failure_reason": "失败原因"
+  },
+  "clean/imu_events.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "时间戳",
+    "event": "tilt/vibration 事件摘要",
+    "magnitude": "幅度"
+  },
+  "clean/user_reports.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "用户上报时间",
+    "fault_label": "故障标签",
+    "note": "备注"
+  },
+  "clean/fault_history.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "故障时间",
+    "fault_type": "故障类型",
+    "severity": "严重度"
+  },
+  "clean/maintenance_records.csv": {
+    "vehicle_id": "车辆ID",
+    "timestamp": "维修时间",
+    "action": "repair",
+    "fault_type": "故障类型",
+    "status": "open/in_progress/done",
+    "note": "备注"
+  }
+}

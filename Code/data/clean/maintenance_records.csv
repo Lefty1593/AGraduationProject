@@ -1,0 +1,3 @@
+vehicle_id,timestamp,action,fault_type,status,note
+5,2026-03-22T18:33:16.508922,repair,other,done,历史维修记录
+8,2026-03-19T03:19:16.508922,repair,electronics,open,历史维修记录

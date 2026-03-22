@@ -1,0 +1,4 @@
+vehicle_id,timestamp,fault_type,severity
+1,2026-03-19T23:31:04.544211,tire,high
+4,2026-03-16T05:48:48.544211,other,low
+7,2026-03-21T19:30:20.544211,lock,low
