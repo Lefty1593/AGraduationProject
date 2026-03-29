@@ -15,21 +15,33 @@ FAULT_TYPES = ["brake", "tire", "lock", "battery", "electronics", "frame", "othe
 TASK_STATUSES = ["open", "in_progress", "done"]
 
 
+""" 
+数据生成器，用于模拟车辆数据。
+使用方法：
+  - 生成原始+清洗对比：python data_generator.py --output data --vehicles 10 --days 7 --seed 123 --mode both
+  - 仅原始（默认）：--mode raw
+  - 仅干净：--mode clean
+"""
+
 def daterange(start: datetime, days: int):
+    """从起始日期开始生成连续的天数迭代器。"""
     for i in range(days):
         yield start + timedelta(days=i)
 
 
 def weighted_choice(choices):
+    """基于权重从 (item, weight) 对中随机选取一个元素。"""
     items, weights = zip(*choices)
     return RNG.choices(items, weights=weights, k=1)[0]
 
 
 def inject_missing(value, p=0.0):
+    """以概率 p 将值替换为 None，用于模拟缺失值。"""
     return None if RNG.random() < p else value
 
 
 def write_csv(path: Path, fieldnames: List[str], rows: List[Dict[str, Any]]):
+    """写入 CSV 文件（自动创建父目录并包含表头）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -40,6 +52,7 @@ def write_csv(path: Path, fieldnames: List[str], rows: List[Dict[str, Any]]):
 # ---------------------- Clean data generation (unchanged baseline) ----------------------
 
 def gen_unlock_logs(vid, day, rows, failure_rate=0.05):
+    """生成较为干净的开/关锁记录，少量失败概率。"""
     attempts = RNG.randint(8, 20)
     for _ in range(attempts):
         ts = day + timedelta(minutes=RNG.randint(0, 24 * 60 - 1))
@@ -66,6 +79,7 @@ def gen_unlock_logs(vid, day, rows, failure_rate=0.05):
 
 
 def gen_gps_traces(vid, day, rows, base_lat, base_lon):
+    """生成较干净的 GPS 轨迹，围绕基准点小幅随机游走。"""
     points = RNG.randint(12, 36)
     lat, lon = base_lat, base_lon
     for _ in range(points):
@@ -83,6 +97,7 @@ def gen_gps_traces(vid, day, rows, base_lat, base_lon):
 
 
 def gen_battery(vid, day, rows, start_soc):
+    """生成电池 SOC/电压曲线，偶尔触发充电回升。"""
     soc = start_soc
     voltage_base = 48.0
     samples = RNG.randint(24, 48)
@@ -103,6 +118,7 @@ def gen_battery(vid, day, rows, start_soc):
 
 
 def gen_imu_events(vid, day, rows):
+    """生成少量 IMU 事件（倾斜/振动）。"""
     events = RNG.randint(0, 4)
     for _ in range(events):
         ts = day + timedelta(minutes=RNG.randint(0, 24 * 60 - 1))
@@ -117,6 +133,7 @@ def gen_imu_events(vid, day, rows):
 
 
 def gen_user_reports(vid, day, rows):
+    """小概率生成用户上报的故障标签。"""
     if RNG.random() < 0.08:
         ts = day + timedelta(minutes=RNG.randint(0, 24 * 60 - 1))
         fault = weighted_choice([(f, 1) for f in FAULT_TYPES])
@@ -129,6 +146,7 @@ def gen_user_reports(vid, day, rows):
 
 
 def gen_fault_history(vid, day, rows, maintenance_rows):
+    """生成低概率的历史故障记录，并派生产生维修记录。"""
     if RNG.random() < 0.05:
         ts = day + timedelta(minutes=RNG.randint(0, 24 * 60 - 1))
         fault = weighted_choice([(f, 1) for f in FAULT_TYPES])
@@ -184,12 +202,13 @@ def generate_clean(output_dir: Path, vehicle_count: int, days: int, seed: int):
 # ---------------------- Raw/noisy data generation for cleaning/feature work ----------------------
 
 def gen_raw_unlock_logs(vid, day, rows, failure_rate=0.08):
+    """生成含噪声的开/关锁日志：失败率更高，偶发跨车与重复记录。"""
     attempts = RNG.randint(10, 24)
     for _ in range(attempts):
         ts = day + timedelta(seconds=RNG.randint(0, 24 * 3600 - 1))
         ok = RNG.random() > failure_rate
         fail_reason = None if ok else weighted_choice([(r, 1) for r in UNLOCK_FAILURES])
-        maybe_wrong_vid = vid if RNG.random() > 0.01 else RNG.randint(vid, vid + 3)  # occasional跨车混入
+        maybe_wrong_vid = vid if RNG.random() > 0.01 else RNG.randint(vid, vid + 3)  # 偶发跨车混入
         rows.append({
             "vehicle_id": maybe_wrong_vid,
             "timestamp": ts.isoformat(),
@@ -197,7 +216,7 @@ def gen_raw_unlock_logs(vid, day, rows, failure_rate=0.08):
             "success": ok,
             "failure_reason": fail_reason,
         })
-        # occasional duplicate
+        # 偶发重复
         if RNG.random() < 0.03:
             rows.append(rows[-1].copy())
 
