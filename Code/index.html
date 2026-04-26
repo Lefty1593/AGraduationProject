@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>共享单车故障监测与预警系统 | Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00e5ff;
+            --secondary: #0062ff;
+            --danger: #ff4d4f;
+            --warning: #ffa940;
+            --success: #52c41a;
+            --bg-deep: #050a14;
+            --surface: #101928;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: var(--bg-deep);
+            color: #e6edf3;
+            overflow-x: hidden;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-deep); }
+        ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(16, 25, 40, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+        }
+
+        .glass-card {
+            background: rgba(22, 27, 34, 0.6);
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        .glass-card:hover {
+            border-color: var(--secondary);
+            box-shadow: 0 0 20px rgba(0, 98, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease forwards;
+        }
+
+        .stagger-1 { animation-delay: 0.1s; }
+        .stagger-2 { animation-delay: 0.2s; }
+        .stagger-3 { animation-delay: 0.3s; }
+
+        /* Sidebar Transition */
+        #sidebar {
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Status Pills */
+        .status-pill {
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .status-danger { background: rgba(255, 77, 79, 0.15); color: #ff7875; border: 1px solid rgba(255, 77, 79, 0.3); }
+        .status-warning { background: rgba(255, 169, 64, 0.15); color: #ffc069; border: 1px solid rgba(255, 169, 64, 0.3); }
+        .status-success { background: rgba(82, 196, 26, 0.15); color: #95de64; border: 1px solid rgba(82, 196, 26, 0.3); }
+
+        /* Chart Tooltip Customization */
+        .chart-container { position: relative; width: 100%; height: 100%; }
+
+        /* Gradient Text */
+        .text-gradient {
+            background: linear-gradient(135deg, #00e5ff, #0062ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Hidden Class for SPA Routing */
+        .page-content { display: none; }
+        .page-content.active { display: block; }
+    </style>
+</head>
+<body>
+
+    <!-- 登录页 (Initial State) -->
+    <div id="login-page" class="fixed inset-0 z-[100] flex items-center justify-center bg-[#050a14]">
+        <div class="absolute inset-0 overflow-hidden pointer-events-none">
+            <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-900/20 rounded-full blur-[120px]"></div>
+            <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-cyan-900/10 rounded-full blur-[120px]"></div>
+        </div>
+
+        <div class="glass p-10 rounded-2xl w-full max-w-md animate-fade-in relative z-10">
+            <div class="flex flex-col items-center mb-8">
+                <div class="w-16 h-16 bg-gradient-to-br from-cyan-400 to-blue-600 rounded-xl flex items-center justify-center mb-4 shadow-lg shadow-blue-500/20">
+                    <i data-lucide="bike" class="text-white w-10 h-10"></i>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">智能故障监测系统</h1>
+                <p class="text-gray-400 text-sm mt-2">Bicycle Fault Monitoring & Warning</p>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-2">工号 / 用户名</label>
+                    <input type="text" class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-blue-500 transition-colors" placeholder="admin" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-2">密码</label>
+                    <input type="password" class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-blue-500 transition-colors" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white font-bold py-3 rounded-lg shadow-lg shadow-blue-500/20 transition-all active:scale-95">
+                    进入控制台
+                </button>
+            </form>
+
+            <div class="mt-8 text-center">
+                <p class="text-xs text-gray-500">运维中心 | 2026 版权所有</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主布局 (Hidden until login) -->
+    <div id="main-layout" class="hidden flex h-screen overflow-hidden">
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="w-64 glass border-r border-gray-800 flex flex-col z-50">
+            <div class="p-6 flex items-center gap-3">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <i data-lucide="shield-check" class="text-white w-5 h-5"></i>
+                </div>
+                <span class="font-bold text-lg tracking-tight">监测预警系统</span>
+            </div>
+
+            <nav class="flex-1 px-4 py-6 space-y-2">
+                <a href="#" onclick="switchPage('dashboard')" data-page="dashboard" class="nav-item group flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-white/5 text-blue-400 bg-blue-600/10">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    <span>首页仪表盘</span>
+                </a>
+                <a href="#" onclick="switchPage('monitor')" data-page="monitor" class="nav-item group flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-white/5 text-gray-400">
+                    <i data-lucide="bike" class="w-5 h-5"></i>
+                    <span>单车监控</span>
+                </a>
+                <a href="#" onclick="switchPage('alerts')" data-page="alerts" class="nav-item group flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-white/5 text-gray-400">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    <span>故障预警</span>
+                    <span class="ml-auto bg-red-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">12</span>
+                </a>
+                <a href="#" onclick="switchPage('statistics')" data-page="statistics" class="nav-item group flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-white/5 text-gray-400">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                    <span>统计分析</span>
+                </a>
+            </nav>
+
+            <div class="p-4 border-t border-gray-800">
+                <div class="flex items-center gap-3 p-3 rounded-xl bg-gray-900/40">
+                    <div class="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center">
+                        <i data-lucide="user" class="w-4 h-4 text-gray-300"></i>
+                    </div>
+                    <div class="flex-1 overflow-hidden">
+                        <p class="text-sm font-medium truncate">管理员 001</p>
+                        <p class="text-xs text-gray-500 truncate">在线</p>
+                    </div>
+                    <button onclick="location.reload()" class="text-gray-500 hover:text-red-400 transition-colors">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col overflow-hidden relative">
+            <!-- Header -->
+            <header class="h-16 glass-card border-b border-gray-800 flex items-center justify-between px-8 z-40">
+                <div class="flex items-center gap-4">
+                    <h2 id="page-title" class="text-lg font-semibold">首页仪表盘</h2>
+                    <span class="text-xs bg-gray-800 text-gray-400 px-2 py-1 rounded">2026-04-26 14:30</span>
+                </div>
+                <div class="flex items-center gap-6">
+                    <div class="relative">
+                        <i data-lucide="bell" class="w-5 h-5 text-gray-400 cursor-pointer hover:text-white transition-colors"></i>
+                        <span class="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                    </div>
+                    <div class="h-8 w-[1px] bg-gray-800"></div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm text-gray-400">系统状态:</span>
+                        <span class="flex items-center gap-1.5 text-xs text-green-400 font-medium">
+                            <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
+                            运行正常
+                        </span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Scrollable Page Container -->
+            <div id="page-container" class="flex-1 overflow-y-auto p-8 space-y-8">
+
+                <!-- DASHBOARD PAGE -->
+                <div id="page-dashboard" class="page-content active animate-fade-in">
+                    <!-- KPI Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div class="glass-card p-6 rounded-2xl flex items-center gap-5">
+                            <div class="w-12 h-12 bg-blue-600/20 rounded-xl flex items-center justify-center">
+                                <i data-lucide="database" class="text-blue-500 w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">投放总数</p>
+                                <h3 class="text-2xl font-bold mono mt-1">12,840</h3>
+                                <p class="text-[10px] text-green-400 mt-1">+2.4% <span class="text-gray-600">较昨日</span></p>
+                            </div>
+                        </div>
+                        <div class="glass-card p-6 rounded-2xl flex items-center gap-5">
+                            <div class="w-12 h-12 bg-red-600/20 rounded-xl flex items-center justify-center border border-red-500/20">
+                                <i data-lucide="alert-circle" class="text-red-500 w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">高风险车辆</p>
+                                <h3 class="text-2xl font-bold mono mt-1">124</h3>
+                                <p class="text-[10px] text-red-400 mt-1">+8.1% <span class="text-gray-600">异常波动</span></p>
+                            </div>
+                        </div>
+                        <div class="glass-card p-6 rounded-2xl flex items-center gap-5">
+                            <div class="w-12 h-12 bg-orange-600/20 rounded-xl flex items-center justify-center border border-orange-500/20">
+                                <i data-lucide="activity" class="text-orange-500 w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">今日预警数</p>
+                                <h3 class="text-2xl font-bold mono mt-1">42</h3>
+                                <p class="text-[10px] text-gray-500 mt-1">平均处理耗时: 14min</p>
+                            </div>
+                        </div>
+                        <div class="glass-card p-6 rounded-2xl flex items-center gap-5">
+                            <div class="w-12 h-12 bg-green-600/20 rounded-xl flex items-center justify-center border border-green-500/20">
+                                <i data-lucide="check-circle" class="text-green-500 w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">今日已修复</p>
+                                <h3 class="text-2xl font-bold mono mt-1">36</h3>
+                                <div class="w-24 h-1 bg-gray-800 rounded-full mt-3 overflow-hidden">
+                                    <div class="h-full bg-green-500 w-[85%]"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Row 1 -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-8">
+                        <div class="lg:col-span-2 glass-card p-6 rounded-2xl h-[400px]">
+                            <div class="flex items-center justify-between mb-6">
+                                <h4 class="font-bold flex items-center gap-2">
+                                    <i data-lucide="trending-up" class="w-4 h-4 text-blue-500"></i>
+                                    24小时故障预警趋势
+                                </h4>
+                                <div class="flex gap-2">
+                                    <button class="text-[10px] bg-gray-800 px-2 py-1 rounded text-gray-300">导出数据</button>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="trendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="glass-card p-6 rounded-2xl h-[400px]">
+                            <h4 class="font-bold mb-6 flex items-center gap-2">
+                                <i data-lucide="pie-chart" class="w-4 h-4 text-purple-500"></i>
+                                风险等级分布
+                            </h4>
+                            <div class="chart-container flex items-center justify-center">
+                                <canvas id="riskDistChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Featured Importance -->
+                    <div class="mt-8 glass-card p-6 rounded-2xl">
+                        <div class="flex items-center justify-between mb-6">
+                            <div>
+                                <h4 class="font-bold">模型预测特征重要性 (Random Forest SHAP)</h4>
+                                <p class="text-xs text-gray-500 mt-1">展示当前对故障预警贡献最大的 top-6 传感器特征</p>
+                            </div>
+                            <i data-lucide="cpu" class="text-blue-500/40 w-8 h-8"></i>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6 px-4">
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1.5">
+                                        <span class="text-gray-300">车锁异常震动</span>
+                                        <span class="mono text-blue-400">0.342</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 w-[85%]"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1.5">
+                                        <span class="text-gray-300">电池电压波动</span>
+                                        <span class="mono text-blue-400">0.215</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 w-[60%]"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1.5">
+                                        <span class="text-gray-300">刹车握把灵敏度</span>
+                                        <span class="mono text-blue-400">0.158</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 w-[45%]"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1.5">
+                                        <span class="text-gray-300">胎压异常变化</span>
+                                        <span class="mono text-blue-400">0.124</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 w-[35%]"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1.5">
+                                        <span class="text-gray-300">智能锁心跳丢包</span>
+                                        <span class="mono text-blue-400">0.095</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 w-[25%]"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1.5">
+                                        <span class="text-gray-300">历史维修次数</span>
+                                        <span class="mono text-blue-400">0.066</span>
+                                    </div>
+                                    <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 w-[18%]"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ALERTS PAGE -->
+                <div id="page-alerts" class="page-content animate-fade-in">
+                    <div class="flex items-center justify-between mb-8">
+                        <div>
+                            <h3 class="text-xl font-bold">活跃预警列表</h3>
+                            <p class="text-sm text-gray-500 mt-1">系统已通过随机森林模型筛选出 12 条高置信度故障预警</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="glass border-gray-700 px-4 py-2 rounded-lg text-sm flex items-center gap-2 hover:bg-white/5 transition-colors">
+                                <i data-lucide="filter" class="w-4 h-4"></i> 筛选
+                            </button>
+                            <button class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i> 刷新数据
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-900/50 border-b border-gray-800">
+                                <tr>
+                                    <th class="px-6 py-4 text-xs font-semibold text-gray-400 uppercase">车辆 ID</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-gray-400 uppercase">风险等级</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-gray-400 uppercase">主要诱因</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-gray-400 uppercase">监测时间</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-gray-400 uppercase">状态</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-gray-400 uppercase">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-800">
+                                <tr class="hover:bg-white/[0.02] transition-colors">
+                                    <td class="px-6 py-4 mono text-blue-400 text-sm">#BK-90421</td>
+                                    <td class="px-6 py-4"><span class="status-pill status-danger"><i data-lucide="flame" class="w-3 h-3"></i> 极高</span></td>
+                                    <td class="px-6 py-4 text-sm">电池组异常升温 (58°C)</td>
+                                    <td class="px-6 py-4 text-xs text-gray-400">14:22:05</td>
+                                    <td class="px-6 py-4"><span class="text-xs text-gray-500">待处理</span></td>
+                                    <td class="px-6 py-4 flex gap-4">
+                                        <button class="text-blue-500 hover:text-blue-400 text-xs">详情</button>
+                                        <button class="text-red-500 hover:text-red-400 text-xs">派单</button>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-white/[0.02] transition-colors">
+                                    <td class="px-6 py-4 mono text-blue-400 text-sm">#BK-10834</td>
+                                    <td class="px-6 py-4"><span class="status-pill status-warning"><i data-lucide="alert-circle" class="w-3 h-3"></i> 中等</span></td>
+                                    <td class="px-6 py-4 text-sm">锁舌机械卡阻，多次重试失败</td>
+                                    <td class="px-6 py-4 text-xs text-gray-400">14:15:30</td>
+                                    <td class="px-6 py-4"><span class="text-xs text-gray-500 italic">处理中...</span></td>
+                                    <td class="px-6 py-4 flex gap-4">
+                                        <button class="text-blue-500 hover:text-blue-400 text-xs">详情</button>
+                                        <button class="text-gray-500 cursor-not-allowed text-xs">派单中</button>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-white/[0.02] transition-colors">
+                                    <td class="px-6 py-4 mono text-blue-400 text-sm">#BK-55209</td>
+                                    <td class="px-6 py-4"><span class="status-pill status-danger"><i data-lucide="flame" class="w-3 h-3"></i> 极高</span></td>
+                                    <td class="px-6 py-4 text-sm">重力传感器感应剧烈侧倾 (摔落)</td>
+                                    <td class="px-6 py-4 text-xs text-gray-400">14:02:11</td>
+                                    <td class="px-6 py-4"><span class="text-xs text-gray-500">待处理</span></td>
+                                    <td class="px-6 py-4 flex gap-4">
+                                        <button class="text-blue-500 hover:text-blue-400 text-xs">详情</button>
+                                        <button class="text-red-500 hover:text-red-400 text-xs">派单</button>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-white/[0.02] transition-colors">
+                                    <td class="px-6 py-4 mono text-blue-400 text-sm">#BK-33912</td>
+                                    <td class="px-6 py-4"><span class="status-pill status-warning"><i data-lucide="alert-circle" class="w-3 h-3"></i> 中等</span></td>
+                                    <td class="px-6 py-4 text-sm">蓝牙模块离线超过 30min</td>
+                                    <td class="px-6 py-4 text-xs text-gray-400">13:50:44</td>
+                                    <td class="px-6 py-4"><span class="text-xs text-gray-500">待处理</span></td>
+                                    <td class="px-6 py-4 flex gap-4">
+                                        <button class="text-blue-500 hover:text-blue-400 text-xs">详情</button>
+                                        <button class="text-red-500 hover:text-red-400 text-xs">派单</button>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-white/[0.02] transition-colors">
+                                    <td class="px-6 py-4 mono text-blue-400 text-sm">#BK-77123</td>
+                                    <td class="px-6 py-4"><span class="status-pill status-success"><i data-lucide="check" class="w-3 h-3"></i> 低</span></td>
+                                    <td class="px-6 py-4 text-sm">车铃触发计数异常 (疑似恶作剧)</td>
+                                    <td class="px-6 py-4 text-xs text-gray-400">13:42:00</td>
+                                    <td class="px-6 py-4"><span class="text-xs text-green-500">自动标记误报</span></td>
+                                    <td class="px-6 py-4 flex gap-4">
+                                        <button class="text-blue-500 hover:text-blue-400 text-xs">详情</button>
+                                        <button class="text-gray-500 text-xs">移除</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- STATISTICS PAGE -->
+                <div id="page-statistics" class="page-content animate-fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="glass-card p-8 rounded-2xl">
+                            <h4 class="font-bold mb-6">模型性能指标 (Training Session v2.4)</h4>
+                            <div class="grid grid-cols-2 gap-6">
+                                <div class="p-4 bg-gray-900/50 rounded-xl border border-gray-800">
+                                    <p class="text-xs text-gray-500 mb-1">准确率 (Accuracy)</p>
+                                    <h5 class="text-2xl font-bold mono text-green-400">94.2%</h5>
+                                </div>
+                                <div class="p-4 bg-gray-900/50 rounded-xl border border-gray-800">
+                                    <p class="text-xs text-gray-500 mb-1">召回率 (Recall)</p>
+                                    <h5 class="text-2xl font-bold mono text-blue-400">91.8%</h5>
+                                </div>
+                                <div class="p-4 bg-gray-900/50 rounded-xl border border-gray-800">
+                                    <p class="text-xs text-gray-500 mb-1">F1 Score</p>
+                                    <h5 class="text-2xl font-bold mono text-purple-400">92.9%</h5>
+                                </div>
+                                <div class="p-4 bg-gray-900/50 rounded-xl border border-gray-800">
+                                    <p class="text-xs text-gray-500 mb-1">AUC-ROC</p>
+                                    <h5 class="text-2xl font-bold mono text-orange-400">0.965</h5>
+                                </div>
+                            </div>
+                            <div class="mt-8">
+                                <h5 class="text-sm font-semibold mb-4">混淆矩阵摘要</h5>
+                                <div class="aspect-video bg-gray-900/50 rounded-xl border border-dashed border-gray-700 flex items-center justify-center">
+                                    <div class="grid grid-cols-2 gap-0.5 bg-gray-700 w-48 h-48 overflow-hidden rounded-lg">
+                                        <div class="bg-blue-600/60 flex flex-col items-center justify-center p-2 text-center">
+                                            <span class="text-[10px] text-blue-100">TP</span>
+                                            <span class="font-bold">452</span>
+                                        </div>
+                                        <div class="bg-gray-800 flex flex-col items-center justify-center p-2 text-center">
+                                            <span class="text-[10px] text-gray-500">FN</span>
+                                            <span class="font-bold">41</span>
+                                        </div>
+                                        <div class="bg-gray-800 flex flex-col items-center justify-center p-2 text-center">
+                                            <span class="text-[10px] text-gray-500">FP</span>
+                                            <span class="font-bold">28</span>
+                                        </div>
+                                        <div class="bg-green-600/60 flex flex-col items-center justify-center p-2 text-center">
+                                            <span class="text-[10px] text-green-100">TN</span>
+                                            <span class="font-bold">879</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="glass-card p-8 rounded-2xl">
+                            <h4 class="font-bold mb-6">零部件故障频率预测</h4>
+                            <div class="chart-container h-[400px]">
+                                <canvas id="componentFailureChart"></canvas>
+                            </div>
+                            <div class="mt-8 p-4 bg-blue-600/10 border border-blue-500/20 rounded-xl">
+                                <h5 class="text-sm font-semibold text-blue-400 mb-2">💡 专家建议</h5>
+                                <p class="text-xs text-gray-400 leading-relaxed">
+                                    基于过去 30 天的数据分析，**智能车锁** 相关故障呈现上升趋势，建议在即将到来的五一假期前对投放区的车锁固件进行统一远程巡检。同时，由于雨季临近，**电池模组** 的漏液监测传感器敏感度建议上调 15%。
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MONITOR PAGE (Simplified) -->
+                <div id="page-monitor" class="page-content animate-fade-in">
+                    <div class="glass-card h-[600px] rounded-3xl relative overflow-hidden flex flex-col">
+                        <div class="p-6 border-b border-gray-800 flex justify-between items-center relative z-10 glass">
+                            <div>
+                                <h4 class="font-bold">实感监控热力图</h4>
+                                <p class="text-xs text-gray-500 mt-1">展示核心服务区的高危单车分布 (虚拟地图)</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <div class="flex bg-gray-900 rounded-lg p-1">
+                                    <button class="px-3 py-1 text-xs bg-blue-600 text-white rounded-md">热力图</button>
+                                    <button class="px-3 py-1 text-xs text-gray-500 hover:text-white transition-colors">散点图</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex-1 bg-[#0b121f] relative">
+                            <!-- Simulated Map Elements -->
+                            <div class="absolute inset-0 opacity-20">
+                                <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                                            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="white" stroke-width="0.5"/>
+                                        </pattern>
+                                    </defs>
+                                    <rect width="100%" height="100%" fill="url(#grid)" />
+                                </svg>
+                            </div>
+                            <!-- Mock Hotspots -->
+                            <div class="absolute top-1/4 left-1/3 w-32 h-32 bg-red-500/30 blur-[40px] rounded-full animate-pulse"></div>
+                            <div class="absolute bottom-1/3 right-1/4 w-48 h-48 bg-orange-500/20 blur-[50px] rounded-full"></div>
+                            <div class="absolute top-1/2 right-1/2 w-24 h-24 bg-blue-500/30 blur-[30px] rounded-full animate-pulse stagger-2"></div>
+
+                            <!-- Detailed Card on Map -->
+                            <div class="absolute bottom-10 left-10 w-64 glass-card p-4 rounded-xl border-l-4 border-l-red-500 animate-fade-in">
+                                <div class="flex justify-between items-start mb-3">
+                                    <span class="text-xs font-bold text-red-500">重点监测区域 A</span>
+                                    <span class="text-[10px] text-gray-500">高新软件园</span>
+                                </div>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-[10px]">
+                                        <span class="text-gray-400">在线单车</span>
+                                        <span class="mono">1,402</span>
+                                    </div>
+                                    <div class="flex justify-between text-[10px]">
+                                        <span class="text-gray-400">活跃异常</span>
+                                        <span class="mono text-red-400">18</span>
+                                    </div>
+                                    <div class="pt-2 border-t border-gray-800 flex justify-end">
+                                        <button class="text-[10px] bg-blue-600 px-2 py-1 rounded text-white">查看此区域</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Init Lucide Icons
+        lucide.createIcons();
+
+        // Router / Navigation Logic
+        function switchPage(pageId) {
+            // Update active state in UI
+            document.querySelectorAll('.page-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`page-dashboard`).classList.remove('active'); // fallback
+
+            const targetPage = document.getElementById(`page-${pageId}`);
+            if (targetPage) targetPage.classList.add('active');
+
+            // Update sidebar nav style
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('text-blue-400', 'bg-blue-600/10');
+                el.classList.add('text-gray-400');
+                if (el.dataset.page === pageId) {
+                    el.classList.remove('text-gray-400');
+                    el.classList.add('text-blue-400', 'bg-blue-600/10');
+                }
+            });
+
+            // Update Title
+            const titles = {
+                'dashboard': '首页仪表盘',
+                'monitor': '单车监控',
+                'alerts': '故障预警',
+                'statistics': '统计分析'
+            };
+            document.getElementById('page-title').innerText = titles[pageId] || '系统';
+
+            // Re-render charts if needed (specific for dashboard)
+            if (pageId === 'dashboard') initDashboardCharts();
+            if (pageId === 'statistics') initStatisticsCharts();
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const loginPage = document.getElementById('login-page');
+            const mainLayout = document.getElementById('main-layout');
+
+            loginPage.style.opacity = '0';
+            setTimeout(() => {
+                loginPage.classList.add('hidden');
+                mainLayout.classList.remove('hidden');
+                mainLayout.classList.add('animate-fade-in');
+                initDashboardCharts();
+            }, 300);
+        }
+
+        // Charts Initialization
+        let trendChart, riskDistChart, componentChart;
+
+        function initDashboardCharts() {
+            const ctxTrend = document.getElementById('trendChart');
+            if (!ctxTrend) return;
+            if (trendChart) trendChart.destroy();
+
+            const gradient = ctxTrend.getContext('2d').createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(0, 98, 255, 0.3)');
+            gradient.addColorStop(1, 'rgba(0, 98, 255, 0)');
+
+            trendChart = new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '现在'],
+                    datasets: [{
+                        label: '预警频次',
+                        data: [12, 5, 28, 15, 34, 42, 38],
+                        borderColor: '#00e5ff',
+                        borderWidth: 3,
+                        backgroundColor: gradient,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#00e5ff',
+                        pointBorderColor: '#050a14',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#666', font: { size: 10, family: 'JetBrains Mono' } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#666', font: { size: 10, family: 'JetBrains Mono' } }
+                        }
+                    }
+                }
+            });
+
+            const ctxRisk = document.getElementById('riskDistChart');
+            if (riskDistChart) riskDistChart.destroy();
+            riskDistChart = new Chart(ctxRisk, {
+                type: 'doughnut',
+                data: {
+                    labels: ['高危', '警告', '正常'],
+                    datasets: [{
+                        data: [12, 28, 60],
+                        backgroundColor: ['#ff4d4f', '#ffa940', '#52c41a'],
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#999', boxWidth: 10, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function initStatisticsCharts() {
+            const ctxComp = document.getElementById('componentFailureChart');
+            if (!ctxComp) return;
+            if (componentChart) componentChart.destroy();
+
+            componentChart = new Chart(ctxComp, {
+                type: 'bar',
+                data: {
+                    labels: ['智能锁', '电池', '轮胎', '刹车', '传感器', '车架'],
+                    datasets: [{
+                        label: '预测故障数',
+                        data: [45, 32, 28, 15, 12, 8],
+                        backgroundColor: 'rgba(0, 98, 255, 0.6)',
+                        borderRadius: 6,
+                        hoverBackgroundColor: '#00e5ff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#666' } },
+                        y: { grid: { display: false }, ticks: { color: '#e6edf3' } }
+                    }
+                }
+            });
+        }
+
+    </script>
+</body>
+</html>
